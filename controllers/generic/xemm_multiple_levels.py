@@ -30,8 +30,7 @@ class XEMMMultipleLevelsConfig(ControllerConfigBase):
         json_schema_extra={"prompt": "Enter the taker trading pair: ", "prompt_on_new": True})
     buy_levels_targets_amount: List[List[Decimal]] = Field(
         default="0.003,10-0.006,20-0.009,30",
-        json_schema_extra={
-            "prompt": "Enter the buy levels targets with the following structure: (target_profitability1,amount1-target_profitability2,amount2): ",
+        json_schema_extra={            "prompt": "Enter the buy levels targets with the following structure: (target_profitability1,amount1-target_profitability2,amount2): ",
             "prompt_on_new": True})
     sell_levels_targets_amount: List[List[Decimal]] = Field(
         default="0.003,10-0.006,20-0.009,30",
@@ -39,10 +38,10 @@ class XEMMMultipleLevelsConfig(ControllerConfigBase):
             "prompt": "Enter the sell levels targets with the following structure: (target_profitability1,amount1-target_profitability2,amount2): ",
             "prompt_on_new": True})
     min_profitability: Decimal = Field(
-        default=0.003,
+        default=Decimal("0.003"),
         json_schema_extra={"prompt": "Enter the minimum profitability: ", "prompt_on_new": True})
     max_profitability: Decimal = Field(
-        default=0.01,
+        default=Decimal("0.01"),
         json_schema_extra={"prompt": "Enter the maximum profitability: ", "prompt_on_new": True})
     max_executors_imbalance: int = Field(
         default=1,
@@ -173,7 +172,7 @@ class XEMMMultipleLevels(ControllerBase):
         sell_side_quote = self.config.total_amount_quote * Decimal("0.5")
 
         for target_profitability, amount in self.buy_levels_targets_amount:
-            active_buy_executors_target = [e.config.target_profitability == target_profitability for e in active_buy_executors]
+            active_buy_executors_target = [e for e in active_buy_executors if e.config.target_profitability == target_profitability]
 
             if len(active_buy_executors_target) == 0 and imbalance < self.config.max_executors_imbalance:
                 # Calculate proportional amount: (level_amount / total_side_amount) * (total_quote * 0.5)
@@ -195,7 +194,7 @@ class XEMMMultipleLevels(ControllerBase):
                 )
                 executor_actions.append(CreateExecutorAction(executor_config=config, controller_id=self.config.id))
         for target_profitability, amount in self.sell_levels_targets_amount:
-            active_sell_executors_target = [e.config.target_profitability == target_profitability for e in active_sell_executors]
+            active_sell_executors_target = [e for e in active_sell_executors if e.config.target_profitability == target_profitability]
             if len(active_sell_executors_target) == 0 and imbalance > -self.config.max_executors_imbalance:
                 # Calculate proportional amount: (level_amount / total_side_amount) * (total_quote * 0.5)
                 proportional_amount_quote = (amount / total_sell_amount) * sell_side_quote
@@ -203,7 +202,7 @@ class XEMMMultipleLevels(ControllerBase):
                 max_profitability = target_profitability + self.config.max_profitability
                 config = XEMMExecutorConfig(
                     controller_id=self.config.id,
-                    timestamp=time.time(),
+                    timestamp=self.market_data_provider.time(),
                     buying_market=ConnectorPair(connector_name=self.config.taker_connector,
                                                 trading_pair=self.config.taker_trading_pair),
                     selling_market=ConnectorPair(connector_name=self.config.maker_connector,
